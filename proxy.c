@@ -10,7 +10,6 @@
 #include <arpa/inet.h>
 #include <netdb.h>
 
-#define PROXY_PORT 80
 #define BUF_SIZE 8192
 
 typedef struct {
@@ -165,8 +164,20 @@ cleanup:
 }
 
 
-int main() {
-    ignore_sigpipe();
+int main(int argc, char *argv[]) {
+    if (argc != 2) {
+    fprintf(stderr, "Использование: %s <port>\n", argv[0]);
+    return EXIT_FAILURE;
+    }
+
+    char *end;
+    long port = strtol(argv[1], &end, 10);
+
+    if (*end != '\0' || port < 1 || port > 65535) {
+        fprintf(stderr, "Ошибка: некорректный порт\n");
+        return EXIT_FAILURE;
+    }
+        ignore_sigpipe();
 
     int listen_fd = socket(AF_INET, SOCK_STREAM, 0);//создаем слушающий сокет
     if (listen_fd < 0) {
@@ -180,10 +191,10 @@ int main() {
     struct sockaddr_in addr = {0};//настройка сокета
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = INADDR_ANY;
-    addr.sin_port = htons(PROXY_PORT);
+    addr.sin_port = htons(port);
 
     if (bind(listen_fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
-        perror("bind (проверьте права root и свободен ли порт 80)");
+        perror("bind (порт занят или недоступен)");
         close(listen_fd);
         exit(EXIT_FAILURE);
     }
@@ -194,7 +205,7 @@ int main() {
         exit(EXIT_FAILURE);
     }
 
-    printf("HTTP/1.0 Прокси запущен на порту %d. Ожидание подключений...\n", PROXY_PORT);
+    printf("HTTP/1.0 Прокси запущен на порту %ld. Ожидание подключений...\n", port);
 
     while (1) {//цикл для приема подклбчений
         int *client_fd = malloc(sizeof(int));
@@ -218,9 +229,6 @@ int main() {
     close(listen_fd);
     return 0;
 }
-
-
-
 
 
 
